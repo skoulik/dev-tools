@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# Implements: AD-001
+[project]
+name = "skoulik-dev-tools"
+version = "0.1.0"
+description = "Development tools shared across projects: first, traceability checks between design documents, plans, code and tests"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Sergei Kulik" }]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/skoulik/dev-tools"
+
+[tool.setuptools.packages.find]
+include = ["skoulik_dev_tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

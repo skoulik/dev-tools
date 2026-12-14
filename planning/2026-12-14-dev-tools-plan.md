@@ -43,6 +43,9 @@ Later scripts need not be about traceability.
   Rejected: pins everywhere, where the version on the machine is whichever project was
   installed last; and an environment per project, which breaks the one-Python rule.
 
+  *Not built:* it is how projects install the package, and nothing in dev-tools realises
+  it; the README's *Installing* says how.
+
 - <a id="d3"></a>**D3 — A project configures the light checker in its own test file**
   (Sergei, 2026-12-14, "for now"). The configuration is a few lines of Python above the one
   test, as [below](#the-light-checker-in-a-project), so everything about the check is read
@@ -115,8 +118,8 @@ Each is agreed before it is built.
    project's owner agrees. Whatever is particular to that project stays in its own
    configuration file; the project's CI then installs the package instead of carrying the
    tool. Its other document tools may follow, if they turn out to be general.
-3. **Adoption elsewhere.** IBKR-to-Xero, if Sergei wants it moved: its checker becomes the
-   configuration above, with the two newer rules switched off until it has `Verifies:`
+3. **Adoption elsewhere.** IBKR-to-Xero, which Sergei wants moved (2026-12-14): its
+   checker becomes the configuration above, with the two newer rules switched off until it has `Verifies:`
    comments.
 
 ## Questions settled
