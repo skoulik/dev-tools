@@ -7,7 +7,7 @@ every copy. The first is a traceability checker.
 |---|---|
 | **Package** | `skoulik-dev-tools`, imported as `skoulik_dev_tools`. Python 3.11 or later, standard library only. MIT licence |
 | **Plan** | [planning/2026-12-14-dev-tools-plan.md](planning/2026-12-14-dev-tools-plan.md) |
-| **Items** | [AD-001](#ad-001) to [AD-015](#ad-015). The next takes **AD-016** |
+| **Items** | [AD-001](#ad-001) to [AD-017](#ad-017). The next takes **AD-018** |
 
 This README is also the package's design ([D4](planning/2026-12-14-dev-tools-plan.md#d4)).
 Each numbered item below is cited by the code that implements it, in an `Implements:`
@@ -29,7 +29,7 @@ optional-dependency group of its own named `ci`, which CI and cloud sessions ins
 ```toml
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-ci = ["skoulik-dev-tools @ git+https://github.com/skoulik/dev-tools@v0.1.0"]
+ci = ["skoulik-dev-tools @ git+https://github.com/skoulik/dev-tools@v0.2.0"]
 ```
 
 On a development machine with one Python for every project, install the checkout instead,
@@ -76,7 +76,7 @@ def test_the_architecture_the_plans_and_the_code_agree():
 
 | Item | Element | Design | Decisions |
 |---|---|---|---|
-| <a id="ad-002"></a>**AD-002** | The interface | `Config` names the project's root; the design document (`ARCHITECTURE.md`); the plans (`planning/*.md`); the files whose `Implements:` comments count (`sources`); and the files whose `Verifies:` comments count (`tests`, by default `tests/**/*.py`). It also holds the item prefix (`AD`), the decision prefix (`D`), the not-built mark, and two switches, `verifies_required` and `decisions_carried`, both on by default. `check(config)` fails with every problem at once, and warns about what is only a note ([AD-014](#ad-014)). `run(config)` returns both lists, for use outside pytest | [D3](planning/2026-12-14-dev-tools-plan.md#d3) |
+| <a id="ad-002"></a>**AD-002** | The interface | `Config` names the project's root; the design document (`ARCHITECTURE.md`); the plans (`planning/*.md`); the files whose `Implements:` comments count (`sources`); and the files whose `Verifies:` comments count (`tests`, by default `tests/**/*.py`). It also holds the item prefix (`AD`), the decision prefix (`D`), the not-built and checked-by-hand marks, and two switches, `verifies_required` and `decisions_carried`, both on by default. `check(config)` fails with every problem at once, and warns about what is only a note ([AD-014](#ad-014)). `run(config)` returns both lists, for use outside pytest | [D3](planning/2026-12-14-dev-tools-plan.md#d3) |
 
 ### Its rules
 
@@ -91,11 +91,13 @@ The examples use the default prefixes.
 | <a id="ad-007"></a>**AD-007** | Diagram arrows | In a Mermaid block, every arrow (`-->`, `-.->`, `==>` or `---`) carries exactly one item, and that item is defined | |
 | <a id="ad-008"></a>**AD-008** | Decision links | A decision is named only as a link to its anchor in a plan, its path relative to the document: `[D3](planning/plan.md#d3)`. The label and the anchor agree, the file is one of the plans, and the plan has that anchor. A decision named in plain text fails | |
 | <a id="ad-009"></a>**AD-009** | Decisions in the plans | A decision is defined where it is made, by its anchor and its bold number and a dash: `<a id="d3"></a>**D3 — …`. An anchor not followed by them fails, and no number is defined in two places across the plans | |
-| <a id="ad-010"></a>**AD-010** | Decisions carried | Every decision is linked from at least one item's row, unless its text in the plan holds the mark `*Not built:*` with the reason. A link elsewhere in the document does not count. Off when `decisions_carried` is false | |
-| <a id="ad-011"></a>**AD-011** | Citations | `Implements:` and `Verifies:` open their line, after at most `#` or a docstring's opening quotes, and list items separated by commas. A line that merely contains the word cites nothing, so a string in a test can hold one. Only the `sources` files' `Implements:` and the `tests` files' `Verifies:` count | |
+| <a id="ad-010"></a>**AD-010** | Decisions carried | Every decision is linked from at least one item's row, unless its text in the plan holds the mark `*Not built:*` with the reason, or says another replaced it ([AD-017](#ad-017)). A link elsewhere in the document does not count. Off when `decisions_carried` is false | |
+| <a id="ad-011"></a>**AD-011** | Citations | `Implements:` and `Verifies:` open their line, after at most a comment's opening — `#`, `//`, `/*`, `*`, `;`, `--`, `<!--`, `::` or `rem` — or a docstring's opening quotes, and list items separated by commas. A line that merely contains the word cites nothing, so a string in a test can hold one. Only the `sources` files' `Implements:` and the `tests` files' `Verifies:` count | |
 | <a id="ad-012"></a>**AD-012** | Cited items exist | Every item cited by `Implements:` or `Verifies:` is defined in the document | |
-| <a id="ad-013"></a>**AD-013** | Implemented means verified | Every item cited by `Implements:` is cited by a `Verifies:` too. Off when `verifies_required` is false | |
+| <a id="ad-013"></a>**AD-013** | Implemented means verified | Every item cited by `Implements:` is cited by a `Verifies:` too, or is checked by hand ([AD-016](#ad-016)). Off when `verifies_required` is false | |
 | <a id="ad-014"></a>**AD-014** | Notes | Two things warn rather than fail: an item nothing implements yet, so the design can run ahead of the code, and a pattern in `Config` that matches no file | |
+| <a id="ad-016"></a>**AD-016** | Checked by hand | An item that nothing automates checking — a release a person installs, a check script itself — says so in its own row: the mark `*Checked by hand:*`, then how. That stands in for a test. The mark counts only in the item's row, outside code spans, and only with words after it. A check a workflow or a script runs is a test like any other: the project lists the file among its `tests`, and the checking step carries `Verifies:` where it runs | [D5](planning/2026-12-14-dev-tools-plan.md#d5) |
+| <a id="ad-017"></a>**AD-017** | Superseded decisions | A decision another has replaced says so in its plan, as a note in italics beginning with a link to the one that replaced it: `*Superseded by [D73](plan.md#d73) …*`. It then needs no item of its own: the one that replaced it is checked in its turn, so a chain of them ends in a decision an item carries. The link's label and anchor agree, and the decision it names is defined in a plan. Only the note counts, outside code spans; a plain mention does not | [D6](planning/2026-12-14-dev-tools-plan.md#d6) |
 
 ## The package checks itself
 

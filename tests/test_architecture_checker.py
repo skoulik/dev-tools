@@ -25,6 +25,7 @@ from skoulik_dev_tools.traceability.architecture import (
     check_definitions,
     check_items_line,
     check_references,
+    checked_by_hand,
     citations,
     defined,
     run,
@@ -32,6 +33,10 @@ from skoulik_dev_tools.traceability.architecture import (
 
 PLAN = "planning/2026-01-01-plan.md"
 LINK = f"[D1]({PLAN}#d1)"
+D2_UNCARRIED = (
+    "D2 is carried by no item, and its plan neither marks it *Not built:* nor says it is"
+    " *Superseded by* another"
+)
 GOOD_PLAN = '# Plan\n\n- <a id="d1"></a>**D1 — One** (2026-01-01). Carried.\n'
 GOOD = f"""| **Items** | [AD-001](#ad-001) to [AD-002](#ad-002). The next takes **AD-003** |
 
@@ -153,7 +158,7 @@ def test_a_decision_number_defined_twice_or_mislabelled_fails():
 def test_a_decision_no_item_carries_fails_unless_marked_not_built():
     second = '- <a id="d2"></a>**D2 — Two** (2026-01-01). How we work.\n'
     plan = GOOD_PLAN + second
-    missing = ["D2 is carried by no item, and its plan does not mark it *Not built:*"]
+    missing = [D2_UNCARRIED]
     assert check_decisions_carried(GOOD, {PLAN: plan}) == missing
     marked = GOOD_PLAN + second.replace("How we work.", "*Not built:* how we work.")
     assert check_decisions_carried(GOOD, {PLAN: marked}) == []
@@ -169,9 +174,33 @@ def test_a_decision_no_item_carries_fails_unless_marked_not_built():
 def test_a_decision_linked_only_outside_an_items_row_is_not_carried():
     second = '- <a id="d2"></a>**D2 — Two** (2026-01-01).\n'
     prose_link = GOOD + f"\nAs [D2]({PLAN}#d2) explains.\n"
-    assert check_decisions_carried(prose_link, {PLAN: GOOD_PLAN + second}) == [
-        "D2 is carried by no item, and its plan does not mark it *Not built:*"
+    assert check_decisions_carried(prose_link, {PLAN: GOOD_PLAN + second}) == [D2_UNCARRIED]
+
+
+_REPLACED = '- <a id="d2"></a>**D2 — Two** (2026-01-01). Once so. {note}\n'
+
+
+# Verifies: AD-017
+def test_a_superseded_decision_needs_no_item_of_its_own():
+    note = "*Superseded by [D1](2026-01-01-plan.md#d1) (2026-02-01): now otherwise.*"
+    assert check_decisions_carried(GOOD, {PLAN: GOOD_PLAN + _REPLACED.format(note=note)}) == []
+    # The one that replaced it is checked in its turn.
+    uncarried_d1 = GOOD.replace(f" {LINK} |", " |")
+    assert check_decisions_carried(uncarried_d1, {PLAN: GOOD_PLAN + _REPLACED.format(note=note)}) == [
+        D2_UNCARRIED.replace("D2", "D1")
     ]
+
+
+# Verifies: AD-017
+def test_a_superseding_decision_must_exist_and_be_linked_as_itself():
+    plans = {PLAN: GOOD_PLAN + _REPLACED.format(note="*Superseded by [D9](x.md#d9).*")}
+    assert check_decisions_carried(GOOD, plans) == ["D2 is superseded by D9, which no plan defines"]
+    plans = {PLAN: GOOD_PLAN + _REPLACED.format(note="*Superseded by [D1](x.md#d3).*")}
+    assert check_decisions_carried(GOOD, plans) == ["D2 is superseded by [D1], which links to #d3"]
+    for not_a_note in ("Superseded by [D1](x.md#d1).", "`*Superseded by [D1](x.md#d1)`",
+                       "*Superseded by D1.*"):
+        plans = {PLAN: GOOD_PLAN + _REPLACED.format(note=not_a_note)}
+        assert check_decisions_carried(GOOD, plans) == [D2_UNCARRIED], not_a_note
 
 
 # Verifies: AD-011, AD-013
@@ -180,7 +209,8 @@ def test_an_implemented_item_no_test_verifies_fails_unless_switched_off():
     tests = {"tests/test_a.py": "# Verifies: AD-001\n"}
     implements, verifies = citations(code, IMPLEMENTS), citations(tests, VERIFIES)
     assert check_citations(GOOD, implements, verifies) == [
-        "AD-002 is implemented (example/a.py) but no test verifies it"
+        "AD-002 is implemented (example/a.py) but no test verifies it,"
+        " and its row does not say *Checked by hand:* how"
     ]
     assert check_citations(GOOD, implements, verifies, verifies_required=False) == []
     tests["tests/test_a.py"] += "# Verifies: AD-002\n"
@@ -201,6 +231,47 @@ def test_a_citation_of_an_undefined_item_fails():
 def test_only_a_line_that_opens_with_the_word_cites():
     text = 'x = "# Implements: AD-001"\n"""Implements: AD-002"""\n    #Implements: AD-003, AD-004\n'
     assert sorted(citations({"a.py": text}, IMPLEMENTS)) == ["AD-002", "AD-003", "AD-004"]
+
+
+# Verifies: AD-011
+def test_the_common_comment_openings_cite_and_a_mid_sentence_mention_does_not():
+    openings = {
+        "a.xml": "  <!-- Implements: AD-001 -->\n",
+        "a.iss": "; Implements: AD-002\n",
+        "a.ts": "// Implements: AD-003\n",
+        "a.c": "/* Implements: AD-004 */\n",
+        "b.c": " * Implements: AD-005\n",
+        "a.sql": "-- Implements: AD-006\n",
+        "a.cmd": "rem Implements: AD-007\n:: Implements: AD-008\n",
+        "a.yml": "      # Implements: AD-009\n",
+        "b.yml": "      # the folder beside it. Implements: AD-010\n",
+        "c.py": "x = 1  # Implements: AD-011\n",
+    }
+    assert sorted(citations(openings, IMPLEMENTS)) == [f"AD-00{n}" for n in range(1, 10)]
+
+
+_BY_HAND_ROW = '| <a id="ad-002"></a>**AD-002** | b | c, see [AD-001](#ad-001) | |'
+
+
+# Verifies: AD-013, AD-016
+def test_an_item_checked_by_hand_needs_no_test():
+    code = {"example/a.py": "# Implements: AD-001, AD-002\n"}
+    tests = {"tests/test_a.py": "# Verifies: AD-001\n"}
+    implements, verifies = citations(code, IMPLEMENTS), citations(tests, VERIFIES)
+    marked = GOOD.replace(_BY_HAND_ROW, _BY_HAND_ROW[:-3] + " *Checked by hand:* installing it | |")
+    assert checked_by_hand(marked) == {"AD-002"}
+    assert check_citations(marked, implements, verifies) == []
+
+
+# Verifies: AD-016
+def test_the_mark_counts_only_in_the_items_row_outside_code_and_with_how():
+    without_how = GOOD.replace(_BY_HAND_ROW, _BY_HAND_ROW[:-3] + " *Checked by hand:* | |")
+    quoted = GOOD.replace(_BY_HAND_ROW, _BY_HAND_ROW[:-3] + " `*Checked by hand:* x` | |")
+    elsewhere = GOOD + "\nAD-002 is *Checked by hand:* installing it.\n"
+    for text in (without_how, quoted, elsewhere):
+        assert checked_by_hand(text) == set(), text
+    assert checked_by_hand(GOOD.replace(_BY_HAND_ROW, _BY_HAND_ROW[:-3] + " *By eye:* y | |"),
+                           Syntax(checked_by_hand="*By eye:*")) == {"AD-002"}
 
 
 # Verifies: AD-002

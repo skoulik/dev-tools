@@ -1,6 +1,6 @@
 # dev-tools: plan
 
-*2026-12-14. Agreed with Sergei, with decisions D1–D4 below.*
+*2026-12-14. Agreed with Sergei, with decisions D1–D6 below.*
 
 ## What it is for
 
@@ -65,6 +65,27 @@ Later scripts need not be about traceability.
   README with every rule on. There is no separate `ARCHITECTURE.md`.
 
   Rejected: the rules in prose only, where a rule added without a test would go unnoticed.
+
+- <a id="d5"></a>**D5 — What no test can check is checked by a workflow, or by hand, and says so**
+  (Sergei, 2026-12-14), found moving IBKR-to-Xero to the light checker with every rule on. Some
+  of its items are checked only outside its test suite: the frozen build by the release
+  workflow's smoke tests, the DuckDB wheels by the wheel workflow's check, the installer by
+  a person installing it. A step of a workflow or a script that checks something is a test:
+  the project lists the file among its `tests`, and the step carries `Verifies:` where it
+  runs. What nothing automates says so in its own row in the design document: the mark
+  `*Checked by hand:*`, then how. The checker accepts that in place of a test.
+
+  Rejected: switching the rule off for such a project, where a new untested item would go
+  unnoticed; and the mark alone, which would cover the workflows' checks too, though each of
+  them is a real check that can carry its citation.
+
+- <a id="d6"></a>**D6 — A decision another replaced needs no item** (Sergei, 2026-12-14). Plans
+  already note it in the replaced decision's own text: IBKR-to-Xero's D67 carries
+  `*Superseded by [D73](…#d73) (2026-12-01): …*`. The checker reads that note, so the plan
+  needs no other mark, and the decision that replaced it is checked in its turn.
+
+  Rejected: marking such a decision `*Not built:*` with the reason, which needs no change here
+  but calls built and replaced what was never built.
 
 ## The package
 

@@ -26,14 +26,23 @@ LINK = re.compile(r"\[[^\]]*\]\([^)]*\)")
 
 
 class Syntax:
-    """How identifiers are spelt: the item and decision prefixes, and the not-built mark."""
+    """How identifiers are spelt: the item and decision prefixes, and the marks."""
 
-    def __init__(self, item_prefix: str = "AD", decision_prefix: str = "D", not_built: str = "*Not built:*"):
+    def __init__(self, item_prefix: str = "AD", decision_prefix: str = "D", not_built: str = "*Not built:*",
+                 checked_by_hand: str = "*Checked by hand:*", superseded_by: str = "*Superseded by"):
         self.item_prefix = item_prefix
         self.decision_prefix = decision_prefix
         self.not_built = not_built
+        self.checked_by_hand = checked_by_hand
+        self.superseded_by = superseded_by
+        # The mark, then at least one word saying how.
+        self.by_hand = re.compile(re.escape(checked_by_hand) + r"\s*\w")
         i, d = re.escape(item_prefix), re.escape(decision_prefix)
         il, dl = re.escape(item_prefix.lower()), re.escape(decision_prefix.lower())
+        # The mark, then a link to the decision that replaced this one: `*Superseded by [D73](…#d73)`.
+        self.superseded = re.compile(
+            re.escape(superseded_by) + rf"\s+\[{d}(\d{{1,3}})\]\([^)\s]*#{dl}(\d{{1,3}})\)"
+        )
         self.definition = re.compile(rf'<a id="{il}-(\d{{3}})"></a>\*\*{i}-(\d{{3}})\*\*')
         self.anchor = re.compile(rf'<a id="{il}-(\d{{3}})"></a>')
         self.reference = re.compile(rf"\b{i}-(\d{{3}})\b")
@@ -66,12 +75,15 @@ class Config:
     item_prefix: str = "AD"
     decision_prefix: str = "D"
     not_built: str = "*Not built:*"
+    checked_by_hand: str = "*Checked by hand:*"
+    superseded_by: str = "*Superseded by"
     verifies_required: bool = True
     decisions_carried: bool = True
 
     @property
     def syntax(self) -> Syntax:
-        return Syntax(self.item_prefix, self.decision_prefix, self.not_built)
+        return Syntax(self.item_prefix, self.decision_prefix, self.not_built, self.checked_by_hand,
+                      self.superseded_by)
 
 
 @dataclass
@@ -218,19 +230,42 @@ def check_decisions_carried(text: str, plans: dict[str, str], syntax: Syntax = D
             carried |= {label for label, _, _ in syntax.decision_link.findall(line)}
     problems = []
     d = syntax.decision_prefix
-    for number, places in sorted(decisions(plans, syntax).items(), key=lambda kv: int(kv[0])):
-        if number in carried or any(syntax.not_built in CODE.sub("", body) for _, body in places):
+    found = decisions(plans, syntax)
+    for number, places in sorted(found.items(), key=lambda kv: int(kv[0])):
+        texts = [CODE.sub("", body) for _, body in places]
+        if number in carried or any(syntax.not_built in text for text in texts):
             continue
-        problems.append(f"{d}{number} is carried by no item, and its plan does not mark it {syntax.not_built}")
+        # Implements: AD-017
+        # A decision another replaced needs no item of its own: the one that replaced it is
+        # checked in its turn, so a chain of them ends in a decision that is carried.
+        replaced_by = [match for text in texts for match in syntax.superseded.findall(text)]
+        if replaced_by:
+            problems += [
+                f"{d}{number} is superseded by [{d}{label}], which links to #{d.lower()}{target}"
+                for label, target in replaced_by if label != target
+            ]
+            problems += [
+                f"{d}{number} is superseded by {d}{label}, which no plan defines"
+                for label, target in replaced_by if label == target and label not in found
+            ]
+            continue
+        problems.append(f"{d}{number} is carried by no item, and its plan neither marks it {syntax.not_built}"
+                        f" nor says it is {syntax.superseded_by}* another")
     return problems
 
 
 # --- Code and tests -------------------------------------------------------------------------
 
 # Implements: AD-011
-# A citation opens its line, after at most a comment's `#` or a docstring's quotes, so that
-# a string which merely contains the word cites nothing.
-CITATION_OPENING = r'^[ \t]*(?:#[ \t]*|"""[ \t]*)?'
+# A citation opens its line, after at most a comment's opening or a docstring's quotes, so
+# that a string which merely contains the word cites nothing. The openings: # (Python, YAML,
+# shell, TOML, CMake, PowerShell), // and /* and * (C-like), ; (INI, Inno Setup), -- (SQL,
+# Lua), <!-- (XML, HTML, Markdown), :: and rem (batch files).
+COMMENT_OPENINGS = ("#", "//", "/*", "*", ";", "--", "<!--", "::", "rem ", '"""', "'''")
+CITATION_OPENING = (
+    r"^[ \t]*(?:(?:" + "|".join(re.escape(o) for o in sorted(COMMENT_OPENINGS, key=len, reverse=True))
+    + r")[ \t]*)?"
+)
 IMPLEMENTS = re.compile(CITATION_OPENING + r"Implements:[ \t]*(.*)$", re.MULTILINE)
 VERIFIES = re.compile(CITATION_OPENING + r"Verifies:[ \t]*(.*)$", re.MULTILINE)
 
@@ -262,12 +297,24 @@ def check_citations(
         ]
     # Implements: AD-013
     if verifies_required:
+        verified = set(verifies) | checked_by_hand(text, syntax)
         problems += [
-            f"{item} is implemented ({', '.join(sorted(set(implements[item])))}) but no test verifies it"
+            f"{item} is implemented ({', '.join(sorted(set(implements[item])))}) but no test verifies it,"
+            f" and its row does not say {syntax.checked_by_hand} how"
             for item in sorted(set(implements) & items)
-            if item not in verifies
+            if item not in verified
         ]
     return problems
+
+
+# Implements: AD-016
+def checked_by_hand(text: str, syntax: Syntax = DEFAULT) -> set[str]:
+    """The items whose own row carries the by-hand mark, followed by how they are checked."""
+    marked = set()
+    for line in prose(text).splitlines():
+        if syntax.by_hand.search(line):
+            marked |= {f"{syntax.item_prefix}-{a}" for a, _ in syntax.definition.findall(line)}
+    return marked
 
 
 # --- A project ------------------------------------------------------------------------------
