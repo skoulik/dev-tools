@@ -1,6 +1,6 @@
 # dev-tools: plan
 
-*2026-12-14. Agreed with Sergei, with decisions D1–D6 below.*
+*2026-12-14. Agreed with Sergei, with decisions D1–D8 below.*
 
 ## What it is for
 
@@ -87,6 +87,26 @@ Later scripts need not be about traceability.
   Rejected: marking such a decision `*Not built:*` with the reason, which needs no change here
   but calls built and replaced what was never built.
 
+- <a id="d7"></a>**D7 — The heavy checker moves in, and the link checker with it** (Sergei,
+  2026-12-23). A second project needs the heavy checker, and the owner of the one it was
+  written for agreed. That project's link checker is general too, reads the same
+  configuration and is built on the same functions, so it comes along. The project itself
+  switches to the package at once and drops its copies, so that there is one of each from the
+  start. Both are carried over as they were, and give the same results on its documents.
+
+  Rejected: copying them into the second project, where every later fix is made twice.
+
+- <a id="d8"></a>**D8 — What was particular to one project becomes a setting** (Sergei,
+  2026-12-23). The scripts knew where they lay in their project; a package does not, so it
+  runs from the project's root and finds `traceability.toml` there or in `tools/`. The
+  folders of generated code they skipped by name become the setting `skip`, with `.git` and
+  `node_modules` always skipped; the link checker obeys it too, for a project that builds
+  something with Markdown of its own inside its checkout. The one prefix they gave a meaning
+  of its own, for questions, gets the same answer now as any prefix no document owns.
+
+  Rejected: reading `.gitignore` for the folders to skip, which needs git at hand and hides
+  why a file was not looked at.
+
 ## The package
 
 - Python 3.11 or later, standard library only, so that a project gains no dependencies by
@@ -94,6 +114,7 @@ Later scripts need not be about traceability.
 - `skoulik_dev_tools.traceability.architecture` — the light checker.
 - `skoulik_dev_tools.traceability.levels` — the heavy checker, with its command line
   (`python -m skoulik_dev_tools.traceability.levels`).
+- `skoulik_dev_tools.traceability.links` — the link checker, likewise.
 - Each check is a function of the texts it reads and returns its problems. The package's
   own tests run every check on small synthetic documents, each carrying one defect, so
   that a check which stops matching cannot pass by finding nothing.
@@ -135,10 +156,10 @@ Each is agreed before it is built.
    items ([D4](#d4)), checked by it. The project it was extended in then
    takes it as a development dependency, and its check shrinks to the configuration above.
    Tagged `v0.1.0`.
-2. **The heavy checker**, generalised from the project it was written for, once that
-   project's owner agrees. Whatever is particular to that project stays in its own
-   configuration file; the project's CI then installs the package instead of carrying the
-   tool. Its other document tools may follow, if they turn out to be general.
+2. **The heavy checker**, generalised from the project it was written for, whose owner has
+   agreed, and the link checker ([D7](#d7)). Tagged `v0.3.0`. Whatever is particular to that project stays in its own
+   configuration file; the project's CI installs the package instead of carrying the
+   tools. Its other document tools may follow, if they turn out to be general.
 3. **Adoption elsewhere.** IBKR-to-Xero, which Sergei wants moved (2026-12-14): its
    checker becomes the configuration above, with the two newer rules switched off until it has `Verifies:`
    comments.
